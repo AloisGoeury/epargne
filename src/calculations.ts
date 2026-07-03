@@ -105,6 +105,92 @@ export const monthlySavings = (model: SavingsModel) => {
 
 export const activeMonthlySavings = (model: SavingsModel) => monthlySavings(model).filter((row) => row.savings !== 0 || row.salary !== 0);
 
+const monthKey = (year: number, monthIndex: number) => `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
+
+const parseMonthKey = (key: string) => {
+  const [year, month] = key.split("-").map(Number);
+  return { year, monthIndex: month - 1 };
+};
+
+const actualBalanceForMonth = (account: Account, key: string) => {
+  if (!account.actualBalances) {
+    return undefined;
+  }
+
+  const { year, monthIndex } = parseMonthKey(key);
+  const row = account.actualBalances.find((item) => item.year === year);
+  const value = row?.months[monthIndex];
+  return value && value > 0 ? value : undefined;
+};
+
+const accountBookBalanceAtMonth = (account: Account, key: string) => {
+  const { year, monthIndex } = parseMonthKey(key);
+  let balance = account.startBalance;
+
+  for (const row of account.entries) {
+    if (row.year > year) {
+      continue;
+    }
+
+    const lastMonth = row.year === year ? monthIndex : 11;
+    for (let index = 0; index <= lastMonth; index += 1) {
+      balance += row.months[index] || 0;
+    }
+
+    if (row.year < year || monthIndex === 11) {
+      balance += row.interest || 0;
+    }
+  }
+
+  return balance;
+};
+
+export const portfolioValueSeries = (model: SavingsModel) => {
+  const keys = new Set<string>();
+
+  for (const row of monthlySavings(model)) {
+    if (row.savings !== 0 || row.salary !== 0) {
+      keys.add(row.key);
+    }
+  }
+
+  for (const account of model.accounts) {
+    for (const row of account.actualBalances ?? []) {
+      row.months.forEach((value, monthIndex) => {
+        if (value > 0) {
+          keys.add(monthKey(row.year, monthIndex));
+        }
+      });
+    }
+  }
+
+  const sortedKeys = [...keys].sort();
+  const lastKey = sortedKeys.at(-1);
+
+  return sortedKeys.map((key) => {
+    const { year, monthIndex } = parseMonthKey(key);
+    const value = sum(
+      model.accounts.map((account) => {
+        const actualBalance = actualBalanceForMonth(account, key);
+        if (actualBalance !== undefined) {
+          return actualBalance;
+        }
+        if (key === lastKey && account.currentValue !== undefined) {
+          return account.currentValue;
+        }
+        return accountBookBalanceAtMonth(account, key);
+      }),
+    );
+
+    return {
+      key,
+      year,
+      month: monthNames[monthIndex],
+      portfolioValue: value,
+    };
+  });
+};
+
 export const averageMonthlySavings = (model: SavingsModel) => {
   const rows = activeMonthlySavings(model).filter((row) => row.savings !== 0);
   return rows.length ? sum(rows.map((row) => row.savings)) / rows.length : 0;

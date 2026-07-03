@@ -1,10 +1,24 @@
-import { Area, AreaChart, Bar, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Area,
+  Bar,
+  CartesianGrid,
+  Cell,
+  ComposedChart,
+  Line,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { BarChart3, Calculator, PiggyBank, Save, Target, WalletCards } from "lucide-react";
 import {
   accountBalance,
   activeMonthlySavings,
   averageMonthlySavings,
   currentYearSavingsRate,
+  portfolioValueSeries,
   totalSavings,
 } from "../../calculations";
 import { useI18n } from "../../i18n";
@@ -18,7 +32,11 @@ export function DashboardView({ model }: { model: SavingsModel }) {
   const { t, formatCurrency, formatCurrencyPrecise, formatPercent } = useI18n();
   const total = totalSavings(model);
   const monthly = activeMonthlySavings(model);
-  const chartRows = monthly.filter((row) => row.savings !== 0 || row.cumulative !== 0).slice(-36);
+  const portfolioByMonth = new Map(portfolioValueSeries(model).map((row) => [row.key, row.portfolioValue]));
+  const chartRows = monthly
+    .filter((row) => row.savings !== 0 || row.cumulative !== 0)
+    .map((row) => ({ ...row, portfolioValue: portfolioByMonth.get(row.key) ?? row.cumulative }))
+    .slice(-36);
   const allocation = model.accounts.map((account) => ({ name: account.name, value: Math.max(0, accountBalance(account)) }));
   const progress = model.goal ? total / model.goal : 0;
 
@@ -61,7 +79,7 @@ export function DashboardView({ model }: { model: SavingsModel }) {
             <BarChart3 size={19} aria-hidden="true" />
           </div>
           <ResponsiveContainer width="100%" height={320}>
-            <AreaChart data={chartRows}>
+            <ComposedChart data={chartRows}>
               <defs>
                 <linearGradient id="savings" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#2563eb" stopOpacity={0.32} />
@@ -73,8 +91,16 @@ export function DashboardView({ model }: { model: SavingsModel }) {
               <YAxis tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} width={42} />
               <Tooltip formatter={(value) => formatCurrencyPrecise(Number(value))} />
               <Area dataKey="cumulative" name={t("dashboard.cumulative")} stroke="#2563eb" fill="url(#savings)" strokeWidth={2} />
+              <Line
+                dataKey="portfolioValue"
+                name={t("dashboard.portfolioValue")}
+                type="monotone"
+                stroke="#059669"
+                strokeWidth={3}
+                dot={false}
+              />
               <Bar dataKey="savings" name={t("dashboard.deposit")} fill="#f59e0b" radius={[3, 3, 0, 0]} />
-            </AreaChart>
+            </ComposedChart>
           </ResponsiveContainer>
         </section>
 

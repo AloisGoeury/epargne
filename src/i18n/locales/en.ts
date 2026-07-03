@@ -79,6 +79,7 @@ export const en: LocaleDictionary = {
   "dashboard.monthlyEvolution": "Monthly trend",
   "dashboard.allocation": "Allocation",
   "dashboard.cumulative": "Cumulative deposits",
+  "dashboard.portfolioValue": "Total account value",
   "dashboard.deposit": "Deposit",
 
   "accounts.eyebrow": "Accounts",

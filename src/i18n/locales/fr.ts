@@ -75,6 +75,7 @@ export const fr = {
   "dashboard.monthlyEvolution": "Evolution mensuelle",
   "dashboard.allocation": "Repartition",
   "dashboard.cumulative": "Cumul verse",
+  "dashboard.portfolioValue": "Valeur totale des comptes",
   "dashboard.deposit": "Versement",
 
   "accounts.eyebrow": "Comptes",
