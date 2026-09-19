@@ -115,6 +115,7 @@ const readLegacyTradeRepublic = (sheet: ExcelJS.Worksheet): Account[] => {
       startBalance: 0,
       currentValue: getNumber(sheet.getCell("N123")) || undefined,
       entries: readYearBlock(sheet, 28),
+      actualBalances: readYearBlock(sheet, 103),
     },
     {
       id: "trade-republic-pea",
@@ -125,6 +126,7 @@ const readLegacyTradeRepublic = (sheet: ExcelJS.Worksheet): Account[] => {
       startBalance: 0,
       currentValue: getNumber(sheet.getCell("N172")) || undefined,
       entries: readYearBlock(sheet, 128),
+      actualBalances: readYearBlock(sheet, 152),
     },
   ];
 };
@@ -132,6 +134,7 @@ const readLegacyTradeRepublic = (sheet: ExcelJS.Worksheet): Account[] => {
 const importFromManagedWorkbook = (workbook: ExcelJS.Workbook, fallback: SavingsModel): SavingsModel | null => {
   const accountsSheet = workbook.getWorksheet("Comptes");
   const movementsSheet = workbook.getWorksheet("Mouvements");
+  const valuationsSheet = workbook.getWorksheet("Valorisations");
   const projectionSheet = workbook.getWorksheet("Projection");
   const salarySheet = workbook.getWorksheet("Salaire");
 
@@ -141,6 +144,7 @@ const importFromManagedWorkbook = (workbook: ExcelJS.Workbook, fallback: Savings
   const movementRows = movementsSheet.getSheetValues().slice(2).filter(Boolean) as Array<Array<string | number>>;
 
   const movementMap = new Map<string, YearEntries[]>();
+  const valuationMap = new Map<string, YearEntries[]>();
   for (const row of movementRows) {
     const accountId = String(row[1] ?? "");
     const year = Number(row[4] ?? 0);
@@ -153,6 +157,17 @@ const importFromManagedWorkbook = (workbook: ExcelJS.Workbook, fallback: Savings
     movementMap.set(accountId, [...(movementMap.get(accountId) ?? []), entry]);
   }
 
+  for (const row of (valuationsSheet?.getSheetValues().slice(2).filter(Boolean) ?? []) as Array<Array<string | number>>) {
+    const accountId = String(row[1] ?? "");
+    const year = Number(row[2] ?? 0);
+    if (!accountId || !year) continue;
+    valuationMap.set(accountId, [...(valuationMap.get(accountId) ?? []), {
+      year,
+      months: Array.from({ length: 12 }, (_, index) => Number(row[index + 3] ?? 0)),
+      interest: 0,
+    }]);
+  }
+
   const accounts: Account[] = accountRows.map((row) => ({
     id: String(row[1] ?? ""),
     institution: String(row[2] ?? "") || undefined,
@@ -163,6 +178,7 @@ const importFromManagedWorkbook = (workbook: ExcelJS.Workbook, fallback: Savings
     currentValue: Number(row[10] ?? 0) || undefined,
     cap: Number(row[11] ?? 0) || undefined,
     entries: makeYears(movementMap.get(String(row[1] ?? "")) ?? []),
+    actualBalances: valuationMap.get(String(row[1] ?? "")),
   }));
 
   const salary =
@@ -324,6 +340,20 @@ export const exportModelToExcel = async (model: SavingsModel) => {
     });
   });
   setMoneyFormat(movements, 2, model.accounts.length * 20 + 5, 5, 18);
+
+  const valuations = workbook.addWorksheet("Valorisations");
+  valuations.columns = [
+    { header: "Compte ID", width: 26 },
+    { header: "Annee", width: 10 },
+    ...monthNames.map((month) => ({ header: month, width: 13 })),
+  ];
+  valuations.getRow(1).font = { bold: true };
+  model.accounts.forEach((account) => {
+    (account.actualBalances ?? []).filter((row) => row.months.some((value) => value > 0)).forEach((row) => {
+      valuations.addRow([account.id, row.year, ...row.months]);
+    });
+  });
+  setMoneyFormat(valuations, 2, valuations.rowCount + 1, 3, 14);
 
   const tradeSheet = workbook.addWorksheet("Trade Republic");
   tradeSheet.columns = [

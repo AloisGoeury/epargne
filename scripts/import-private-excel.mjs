@@ -8,6 +8,8 @@ const args = process.argv.slice(2);
 const workbookArg = args.find((arg) => !arg.startsWith("--")) ?? "Epargne_Finale.xlsx";
 const profileArg = args.find((arg) => arg.startsWith("--profile="))?.slice("--profile=".length).trim() || null;
 const documentArg = args.find((arg) => arg.startsWith("--document="))?.slice("--document=".length).trim() || null;
+const observationsOnly = args.includes("--observations-only");
+const dryRun = args.includes("--dry-run");
 const workbookPath = path.resolve(process.cwd(), workbookArg);
 const documentPath = documentArg ? path.resolve(process.cwd(), documentArg) : outputPath;
 
@@ -178,6 +180,7 @@ const readLegacyTradeRepublic = (sheet) => {
       startBalance: 0,
       currentValue: getNumber(sheet.getCell("N123")) || undefined,
       entries: readYearBlock(sheet, 28),
+      actualBalances: readYearBlock(sheet, 103),
     },
     {
       id: "trade-republic-pea",
@@ -188,6 +191,7 @@ const readLegacyTradeRepublic = (sheet) => {
       startBalance: 0,
       currentValue: getNumber(sheet.getCell("N172")) || undefined,
       entries: readYearBlock(sheet, 128),
+      actualBalances: readYearBlock(sheet, 152),
     },
   ];
 };
@@ -195,6 +199,7 @@ const readLegacyTradeRepublic = (sheet) => {
 const importFromManagedWorkbook = (workbook, fallback) => {
   const accountsSheet = workbook.getWorksheet("Comptes");
   const movementsSheet = workbook.getWorksheet("Mouvements");
+  const valuationsSheet = workbook.getWorksheet("Valorisations");
   const projectionSheet = workbook.getWorksheet("Projection");
   const salarySheet = workbook.getWorksheet("Salaire");
 
@@ -203,6 +208,7 @@ const importFromManagedWorkbook = (workbook, fallback) => {
   const accountRows = accountsSheet.getSheetValues().slice(2).filter(Boolean);
   const movementRows = movementsSheet.getSheetValues().slice(2).filter(Boolean);
   const movementMap = new Map();
+  const valuationMap = new Map();
 
   for (const row of movementRows) {
     const accountId = String(row[1] ?? "");
@@ -216,6 +222,17 @@ const importFromManagedWorkbook = (workbook, fallback) => {
     movementMap.set(accountId, [...(movementMap.get(accountId) ?? []), entry]);
   }
 
+  for (const row of valuationsSheet?.getSheetValues().slice(2).filter(Boolean) ?? []) {
+    const id = String(row[1] ?? "");
+    const year = Number(row[2] ?? 0);
+    if (!id || !year) continue;
+    valuationMap.set(id, [...(valuationMap.get(id) ?? []), {
+      year,
+      months: Array.from({ length: 12 }, (_, index) => Number(row[index + 3] ?? 0)),
+      interest: 0,
+    }]);
+  }
+
   const accounts = accountRows.map((row) => ({
     id: String(row[1] ?? ""),
     institution: String(row[2] ?? "") || undefined,
@@ -226,6 +243,7 @@ const importFromManagedWorkbook = (workbook, fallback) => {
     currentValue: Number(row[10] ?? 0) || undefined,
     cap: Number(row[11] ?? 0) || undefined,
     entries: makeYears(movementMap.get(String(row[1] ?? "")) ?? []),
+    actualBalances: valuationMap.get(String(row[1] ?? "")),
   }));
 
   const salary =
@@ -431,18 +449,72 @@ const resolveTargetProfile = (document) => {
   return active ?? personalProfiles[0];
 };
 
+const mergeActualBalances = (existing = [], imported = [], preferExisting = false) => {
+  const byYear = new Map(existing.map((row) => [row.year, clone(row)]));
+  for (const row of imported) {
+    if (!row.months.some((value) => value > 0)) continue;
+    const old = byYear.get(row.year);
+    byYear.set(row.year, {
+      year: row.year,
+      months: row.months.map((value, index) => {
+        const previous = old?.months[index] ?? 0;
+        return preferExisting && previous > 0 ? previous : value > 0 ? value : previous;
+      }),
+      interest: 0,
+    });
+  }
+  return [...byYear.values()].sort((a, b) => a.year - b.year);
+};
+
 const mergeImportedModel = (currentModel, importedModel) => ({
   ...clone(currentModel),
   goal: importedModel.goal,
   projectionTarget: importedModel.projectionTarget,
   annualReturn: importedModel.annualReturn,
   projectionYears: importedModel.projectionYears,
-  accounts: importedModel.accounts,
+  accounts: importedModel.accounts.map((account) => {
+    const old = currentModel.accounts.find((item) => item.id === account.id);
+    return old ? {
+      ...account,
+      goals: old.goals,
+      projectionRateMode: old.projectionRateMode,
+      expectedReturn: old.expectedReturn ?? account.expectedReturn,
+      actualBalances: mergeActualBalances(old.actualBalances, account.actualBalances),
+    } : account;
+  }),
   salary: importedModel.salary,
 });
 
 const workbook = new ExcelJS.Workbook();
 await workbook.xlsx.readFile(workbookPath);
+
+if (observationsOnly) {
+  if (documentPath !== outputPath) throw new Error("--observations-only requires the local document as its merge base.");
+  const raw = JSON.parse(await fs.readFile(outputPath, "utf8"));
+  if (!Array.isArray(raw.profiles)) throw new Error("The local document has no profiles to update.");
+  const target = resolveTargetProfile(raw);
+  if (!target) throw new Error("No personal profile matches the observation import.");
+  const imported = importWorkbook(workbook, target.model);
+  let added = 0;
+  const accounts = target.model.accounts.map((account) => {
+    const source = imported.accounts.find((item) => item.id === account.id);
+    if (!source?.actualBalances?.some((row) => row.months.some((value) => value > 0))) return account;
+    const merged = mergeActualBalances(account.actualBalances, source.actualBalances, true);
+    added += merged.reduce((count, row) => count + row.months.filter((value, index) => value > 0 && !(account.actualBalances ?? []).find((old) => old.year === row.year)?.months[index]).length, 0);
+    return { ...account, actualBalances: merged };
+  });
+  console.log(`${dryRun ? "Would add" : "Adding"} ${added} monthly observed values to profile "${target.name}"; deposits, goals, salary and budget are unchanged.`);
+  if (!dryRun && added > 0) {
+    const backupPath = path.resolve(process.cwd(), `.local/epargne-data.before-observations-${Date.now()}.json`);
+    await fs.copyFile(outputPath, backupPath);
+    const nextDocument = { ...raw, profiles: raw.profiles.map((profile) => profile.id === target.id ? { ...profile, model: { ...profile.model, accounts } } : profile) };
+    const stagingPath = `${outputPath}.observations-tmp`;
+    await fs.writeFile(stagingPath, `${JSON.stringify(nextDocument, null, 2)}\n`, "utf8");
+    await fs.rename(stagingPath, outputPath);
+    console.log(`Updated ${path.relative(process.cwd(), outputPath)}; backup: ${path.relative(process.cwd(), backupPath)}`);
+  }
+  process.exit(0);
+}
 
 const existingDocument = await readExistingDocument();
 const baseDocument = existingDocument ?? createDocumentFromModel(fallbackModel, "fr");

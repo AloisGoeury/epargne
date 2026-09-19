@@ -8,6 +8,8 @@ export type YearEntries = {
 
 export type AccountType = "cash" | "investment" | "employee" | "insurance";
 
+export type AccountGoal = { id: string; label: string; target: number };
+
 export type Account = {
   id: string;
   name: string;
@@ -18,6 +20,8 @@ export type Account = {
   currentValue?: number;
   cap?: number;
   expectedReturn?: number;
+  projectionRateMode?: "fixed" | "observed";
+  goals?: AccountGoal[];
   entries: YearEntries[];
   actualBalances?: YearEntries[];
 };

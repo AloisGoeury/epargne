@@ -39,6 +39,15 @@ Import into a specific personal profile:
 npm run import:excel -- --profile="Moi"
 ```
 
+If your local JSON already contains newer entries, add only missing monthly valuations from the legacy workbook:
+
+```bash
+npm run import:excel -- --observations-only --dry-run
+npm run import:excel -- --observations-only
+```
+
+This reads `Bourse actuelle` and `PEA actuel`, keeps existing entries and goals, and creates a local JSON backup before changing the data.
+
 Import while preserving the latest exported document as the merge base:
 
 ```bash
@@ -70,6 +79,7 @@ npm run build
 - If your Excel file changes, run `npm run import:excel` again
 - In dev mode, saving budget/simulation/profile changes now updates `.local/epargne-data.json` directly when possible
 - The importer now preserves your existing profiles, budgets, and shared setup, and only refreshes the imported financial data for one personal profile
+- Legacy Trade Republic imports include monthly observed values for Bourse and PEA; managed Excel exports retain them in `Valorisations`
 - By default the importer uses `.local/epargne-data.json` as its base; if your freshest data lives in an exported file from Downloads, pass it with `--document=...`
 - The private auto-load is for local dev only
 - Production builds use the sample data unless you add another private deployment flow

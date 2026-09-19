@@ -15,6 +15,7 @@ import {
 } from "./services/storageService";
 import type { AppProfile, BudgetPlan, SavingsModel } from "./types";
 import { AccountsView } from "./views/accounts/AccountsView";
+import { GoalsView } from "./views/goals/GoalsView";
 import { BudgetView } from "./views/budget/BudgetView";
 import { DashboardView } from "./views/dashboard/DashboardView";
 import { ProfilesView } from "./views/profiles/ProfilesView";
@@ -22,7 +23,7 @@ import { ProjectionView } from "./views/projection/ProjectionView";
 import { SalaryView } from "./views/salary/SalaryView";
 import { SimulationView } from "./views/simulation/SimulationView";
 
-type View = "dashboard" | "accounts" | "salary" | "projection" | "simulation" | "budget" | "profiles";
+type View = "dashboard" | "accounts" | "goals" | "salary" | "projection" | "simulation" | "budget" | "profiles";
 
 type NavItem = {
   id: View;
@@ -41,6 +42,7 @@ type ProfileCreatorState = {
 const viewAllowedForProfile = (profile: AppProfile, view: View) => {
   if (view === "budget" || view === "profiles") return true;
   if (view === "accounts") return !profile.preferences.hideAccounts;
+  if (view === "goals") return !profile.preferences.hideAccounts && !profile.preferences.hideSavings;
   if (view === "salary") return profile.kind === "personal" && !profile.preferences.hideSavings;
   return !profile.preferences.hideSavings;
 };
@@ -67,6 +69,7 @@ function AppShell({
   onSaveDocument,
   onSaveBudget,
   onSaveSimulation,
+  onSaveGoals,
   onCreateProfile,
   setBudgetDraft,
   setModel,
@@ -85,6 +88,7 @@ function AppShell({
   onSaveDocument: () => void;
   onSaveBudget: () => void;
   onSaveSimulation: () => void;
+  onSaveGoals: () => void;
   onCreateProfile: (profile: ProfileCreatorState) => void;
   setBudgetDraft: (budget: BudgetPlan) => void;
   setModel: (model: SavingsModel) => void;
@@ -98,6 +102,7 @@ function AppShell({
       const items: NavItem[] = [
         { id: "dashboard", labelKey: "nav.dashboard", icon: BarChart3 },
         { id: "accounts", labelKey: "nav.accounts", icon: WalletCards },
+        { id: "goals", labelKey: "nav.goals", icon: Target },
         { id: "salary", labelKey: "nav.salary", icon: BriefcaseBusiness },
         { id: "projection", labelKey: "nav.projection", icon: Target },
         { id: "simulation", labelKey: "nav.simulation", icon: TrendingUp },
@@ -118,6 +123,7 @@ function AppShell({
   const renderView = () => {
     if (view === "dashboard") return <DashboardView model={activeModel} />;
     if (view === "accounts") return <AccountsView model={activeModel} setModel={setModel} />;
+    if (view === "goals") return <GoalsView model={activeModel} setModel={setModel} onSave={onSaveGoals} />;
     if (view === "salary") return <SalaryView model={activeModel} setModel={setModel} />;
     if (view === "projection") return <ProjectionView model={activeModel} setModel={setModel} />;
     if (view === "simulation") return <SimulationView model={activeModel} setModel={setModel} onSave={onSaveSimulation} />;
@@ -433,6 +439,7 @@ export function App() {
         onSaveDocument={() => void saveDocument()}
         onSaveBudget={() => void saveBudget()}
         onSaveSimulation={() => void saveSimulation()}
+        onSaveGoals={() => void persistDocument(document)}
         onCreateProfile={createProfile}
         setBudgetDraft={setBudgetDraft}
         setModel={setModel}

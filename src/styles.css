@@ -483,6 +483,34 @@ h2 {
   padding: 18px;
 }
 
+.goal-panel { margin-bottom: 20px; }
+.goal-header-actions, .goal-create-actions { display: flex; align-items: center; gap: 10px; }
+.goal-add-trigger { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 1px solid #ccd5e2; border-radius: 50%; background: #fff; color: #2563eb; }
+.goal-create-panel { margin-bottom: 20px; }
+.goal-create-panel h2 { margin-bottom: 16px; }
+.goal-create-actions { margin-top: 16px; }
+.goal-panel > .field-help { margin: 12px 0; line-height: 1.5; }
+.goal-heading { margin-top: 26px; }
+.goal-assumption { display: grid; gap: 8px; color: #475467; font-size: .86rem; font-weight: 750; }
+.goal-assumption strong { font-size: 1.1rem; color: #172033; }
+.goal-warning { margin: 14px 0; color: #92400e; background: #fffbeb; border-radius: 8px; padding: 12px; }
+.goal-list { display: grid; gap: 14px; }
+.goal-item { padding: 16px; border: 1px solid #e6ebf2; border-radius: 10px; }
+.goal-item .event-head { margin-bottom: 12px; }
+.goal-progress-label, .goal-forecast { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 8px; color: #667085; }
+.goal-progress-label strong, .goal-forecast strong { color: #172033; text-align: right; }
+.goal-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+.goal-results > div { display: grid; gap: 8px; padding: 14px; background: #f5f8fc; border-radius: 8px; }
+.goal-results span { color: #667085; font-size: .82rem; font-weight: 750; }
+.goal-results strong { color: #172033; }
+.goal-chart { min-width: 0; }
+.goal-observations { border-top: 1px solid #e6ebf2; padding-top: 18px; margin-top: 18px; }
+.goal-observations h3 { margin: 0 0 8px; }
+.goal-observation-add { align-self: end; }
+.goal-observation-list { display: grid; max-height: 220px; overflow: auto; margin-top: 12px; }
+.goal-observation-list > div { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #edf1f7; }
+.goal-observation-list > div strong { margin-left: auto; }
+
 .account-title {
   display: flex;
   align-items: center;
@@ -931,6 +959,8 @@ dd {
 }
 
 @media (max-width: 760px) {
+  .goal-results { grid-template-columns: 1fr; }
+  .goal-progress-label, .goal-forecast { flex-direction: column; }
   .view {
     padding: 18px;
   }
