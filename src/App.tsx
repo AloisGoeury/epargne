@@ -123,7 +123,7 @@ function AppShell({
   const renderView = () => {
     if (view === "dashboard") return <DashboardView model={activeModel} />;
     if (view === "accounts") return <AccountsView model={activeModel} setModel={setModel} />;
-    if (view === "goals") return <GoalsView model={activeModel} setModel={setModel} onSave={onSaveGoals} />;
+    if (view === "goals") return <GoalsView key={activeProfile.id} model={activeModel} setModel={setModel} onSave={onSaveGoals} />;
     if (view === "salary") return <SalaryView model={activeModel} setModel={setModel} />;
     if (view === "projection") return <ProjectionView model={activeModel} setModel={setModel} />;
     if (view === "simulation") return <SimulationView model={activeModel} setModel={setModel} onSave={onSaveSimulation} />;

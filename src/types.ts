@@ -83,7 +83,18 @@ export type SimulationEvent =
       rentAmount?: number;
     };
 
+export type SavingsProject = {
+  allocationWeight?: number;
+  transferTo?: string;
+  id: string;
+  label: string;
+  target: number;
+  reserved: number;
+  deadline?: string;
+};
+
 export type SavingsModel = {
+  projectPlan?: { mode?: "priority" | "parallel"; monthly?: number; projects: SavingsProject[] };
   goal: number;
   projectionTarget: number;
   annualReturn: number;

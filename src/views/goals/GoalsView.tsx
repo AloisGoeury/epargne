@@ -6,7 +6,7 @@ import { accountProjectionRate, accountRateSource, compoundDcaSimulation, projec
 import { useI18n } from "../../i18n";
 import { updateAccount } from "../../services/modelService";
 import { DecimalInput } from "../../shared/components/DecimalInput";
-import { ViewHeader } from "../../shared/components/ViewHeader";
+import { ProjectPlanner } from "./ProjectPlanner";
 import type { Account, SavingsModel } from "../../types";
 
 type Props = { model: SavingsModel; setModel: (model: SavingsModel) => void; onSave: () => void };
@@ -105,7 +105,10 @@ export function GoalsView({ model, setModel, onSave }: Props) {
 
   return (
     <main className="view">
-      <ViewHeader eyebrow={t("goals.eyebrow")} title={t("goals.title")} actions={<div className="goal-header-actions"><button className="goal-add-trigger" aria-label={t("goals.add")} title={t("goals.add")} onClick={() => { setNewGoalAccountId(account?.id ?? model.accounts[0]?.id ?? ""); setNewGoalTarget(null); setShowAddGoal((value) => !value); }} type="button"><Plus size={20} aria-hidden="true" /></button><button className="action-button" onClick={onSave} type="button">{t("goals.save")}</button></div>} />
+      <ProjectPlanner model={model} setModel={setModel} onSave={onSave} />
+      {account && <details className="project-tools">
+        <summary>{t("plan.tools")}</summary>
+        <div className="event-head"><h2>{t("goals.eyebrow")}</h2><button className="action-button compact" type="button" onClick={() => { setNewGoalAccountId(account.id); setShowAddGoal(!showAddGoal); }}><Plus size={16} />{t("goals.add")}</button></div>
       {showAddGoal && newGoalAccount ? (
         <section className="panel goal-create-panel">
           <h2>{t("goals.add")}</h2>
@@ -232,6 +235,7 @@ export function GoalsView({ model, setModel, onSave }: Props) {
           <p className="field-help">{t("goals.simulatorHelp")}</p>
         </section>
       ) : null}
+      </details>}
     </main>
   );
 }
